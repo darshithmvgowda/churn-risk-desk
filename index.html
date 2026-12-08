@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Churn Risk Desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a retention team's tool, calm and exact
+   IDEA the account card a retention agent pulls up, with the model's verdict stamped on it
+   PICTURE the live risk score and meter beside the customer, then where they sit among all 1,409 test customers
+   COLOUR oxford blue band, white panels, magenta for flagged risk, slate blue for stayed
+   TYPE Red Hat Display for titles and the big score + Red Hat Text
+   LAYOUT laptop: band with title and figures, then controls left and result right; phone: title, result, controls */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f7,#070f26);--panel:light-dark(#ffffff,#0f1b3d);--ink:light-dark(#0b1f4b,#e8ecf6);--soft:light-dark(#4a5878,#a9b4cf);--line:light-dark(#d6dcea,#26345c);--band:#0b1f4b;--hot:#e0115f;--cool:light-dark(#5b7bb8,#7f9ad6);--tint:light-dark(#fbe7ef,#3a1029)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Red Hat Display",system-ui,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+.band{padding-block:clamp(24px,4vw,48px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--band);color:#fff}
+.top .wrap{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:end}
+h1{font-size:clamp(32px,4.5vw,48px);text-wrap:balance}
+.lede{color:#c9d3ec;margin:10px 0 0;max-width:60ch}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px}
+.figs div{border-top:1px solid #34467a;padding-top:8px}
+.figs b{display:block;font:700 26px/1.1 "Red Hat Display",sans-serif;white-space:nowrap}
+.figs span{color:#c9d3ec;font-size:14px}
+.main .wrap{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
+h2{font-size:22px;margin-bottom:12px}
+label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+input,select,button{font:inherit;font-size:16px;color:var(--ink)}
+input[type=search],select{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chips button,.btn{min-height:44px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--panel);cursor:pointer;font-size:14px}
+.chips button:hover,.btn:hover{border-color:var(--ink)}
+.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:14px 0 0;font-size:15px}
+.facts dt{color:var(--soft)}.facts dd{margin:0}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.seg button{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer;font-size:14px;padding:4px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.range{display:grid;grid-template-columns:minmax(0,1fr) 5.5em;gap:12px;align-items:center}
+.range output{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+input[type=range]{width:100%;height:44px;accent-color:var(--hot)}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.result{position:sticky;top:12px}
+.score{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.big{font-size:clamp(64px,9vw,96px);font-weight:700}
+.big.hot{color:var(--hot)}
+.verdict{font-weight:600;font-size:18px}
+.meter{position:relative;height:18px;border-radius:9px;background:var(--line);margin:18px 0 30px}
+.meter i{position:absolute;inset:0 auto 0 0;border-radius:9px;background:var(--cool);transition:width .35s}
+.meter.hot i{background:var(--hot)}
+.meter .cut{position:absolute;top:-6px;bottom:-6px;width:2px;background:var(--ink)}
+.meter .cut span{position:absolute;top:-22px;left:50%;transform:translateX(-50%);font-size:13px;white-space:nowrap}
+.meter .was{position:absolute;top:22px;transform:translateX(-50%);font-size:13px;color:var(--soft);white-space:nowrap}
+.why{display:grid;gap:6px;margin:6px 0 0}
+.why div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center;font-size:15px}
+.why u{display:block;height:12px;border-radius:6px;text-decoration:none}
+.why .up u{background:var(--hot)}.why .dn u{background:var(--cool)}
+.sub{color:var(--soft);font-size:14px;margin:6px 0 0}
+.offer{margin-top:18px;border:1px solid var(--line);border-left:4px solid var(--hot);border-radius:8px;padding:14px 16px;background:var(--tint)}
+.offer.none{border-left-color:var(--cool);background:transparent}
+.offer h3{margin:0 0 4px;font:700 18px/1.2 "Red Hat Display",sans-serif}
+.offer p{margin:6px 0 0}
+.tag{display:inline-block;font-size:13px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:var(--panel)}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px "Red Hat Text",sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--soft);font-weight:600}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--tint)}
+.foot{color:var(--soft);font-size:14px}
+.foot a{color:inherit}
+@media(max-width:900px){.main .wrap,.top .wrap{grid-template-columns:minmax(0,1fr)}.result{position:static}}
+@media(max-width:600px){.row2{grid-template-columns:minmax(0,1fr);gap:16px}.why div{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0}.stack td::before{content:attr(data-l);color:var(--soft)}.big{font-size:64px}}
+@media(prefers-reduced-motion:reduce){.meter i{transition:none}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+  <div>
+    <h1>Churn risk desk</h1>
+    <p class="lede">Pick a customer of Lakeshore Telecom (a fictional phone and internet provider) and see their churn risk, why, and the retention offer. Change their plan to ask "what if?". Scores come from the IDS 314 model built by Team Awesome Sauce.</p>
+  </div>
+  <div class="figs" id="figs"><div><b>1,409</b><span>test customers the model never saw</span></div></div>
+</div></header>
+
+<main class="band main"><div class="wrap">
+  <section class="panel" aria-labelledby="h-cust">
+    <h2 id="h-cust">Customer</h2>
+    <label for="pick">Customer ID</label>
+    <input type="search" id="pick" list="ids" placeholder="Type an ID, e.g. 5178-LMXOP" autocomplete="off" aria-describedby="pick-msg">
+    <p class="sub" id="pick-msg" role="status" hidden></p>
+    <datalist id="ids"></datalist>
+    <div class="chips" id="chips"></div>
+    <dl class="facts" id="facts"></dl>
+    <h2 style="margin-top:22px">What if?</h2>
+    <label id="l-contract">Contract</label>
+    <div class="seg" id="contract" role="group" aria-labelledby="l-contract"></div>
+    <div class="row2">
+      <div><label for="internet">Internet</label><select id="internet"><option>Fiber optic</option><option>DSL</option><option value="No">No internet</option></select></div>
+      <div><label for="pay">Payment</label><select id="pay"><option>Electronic check</option><option>Mailed check</option><option>Bank transfer (automatic)</option><option>Credit card (automatic)</option></select></div>
+    </div>
+    <label for="tenure">Months as a customer</label>
+    <div class="range"><input type="range" id="tenure" min="0" max="72" step="1"><output id="o-tenure" for="tenure"></output></div>
+    <label for="charge">Monthly charge</label>
+    <div class="range"><input type="range" id="charge" min="18" max="120" step="0.05"><output id="o-charge" for="charge"></output></div>
+    <p><button class="btn" id="reset" type="button">Reset to the real customer</button></p>
+  </section>
+
+  <section class="panel result" aria-live="polite" aria-labelledby="h-risk">
+    <h2 id="h-risk">Churn risk</h2>
+    <div class="score"><span class="big" id="big">–</span><span class="verdict" id="verdict">Loading customers…</span></div>
+    <div class="meter" id="meter"><i id="fill"></i><span class="cut" id="cut"><span></span></span><span class="was" id="was" hidden></span></div>
+    <div class="row2">
+      <div><strong>Pushing risk up</strong><div class="why" id="up"></div></div>
+      <div><strong>Holding risk down</strong><div class="why" id="dn"></div></div>
+    </div>
+    <p class="sub">Bars compare this customer with the average customer the model learned from. They show patterns in past data, not proven causes.</p>
+    <div class="offer" id="offer"></div>
+    <p class="sub" id="truth"></p>
+  </section>
+</div></main>
+
+<section class="band" style="padding-top:0"><div class="wrap panel">
+  <h2 id="h-dist">Most customers who really left score above the cut-off</h2>
+  <p class="sub" id="dist-sub"></p>
+  <div class="fig" id="dist" role="img" aria-labelledby="h-dist"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap panel">
+  <h2>Highest-risk customers</h2>
+  <p class="sub">Click a row to open that customer above.</p>
+  <div class="scroll"><table class="stack" id="tops"><thead><tr><th>Customer</th><th>Risk</th><th>Months</th><th>Contract</th><th>Monthly</th><th>Top reason</th><th>Offer</th></tr></thead><tbody></tbody></table></div>
+</div></section>
+
+<footer class="band foot" style="padding-top:0"><div class="wrap">
+  <p>Data: Telco Customer Churn dataset (Kaggle, originally IBM); only the 1,409 test customers the model never saw are shown. Model: Logistic Regression, cut-off chosen by estimated cost. Offers: six were written by Claude; the rest follow the notebook's template rules, and any edited customer uses the template. What-if changes recompute total paid as months × monthly charge. The full analysis and dollar estimates are in the <a href="https://colab.research.google.com/drive/13bqEDmpl_FRdQIZGUFJeV9qithEH_aru">Colab notebook</a>.</p>
+  <p>Team Awesome Sauce (Group 4): Shezwana Chowdhury, Tolu Fajemirokun, Avee Veerendra Gowda Madugonahalli, David Orozco, Janice Zhao.</p>
+</div></footer>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = v => '$' + Number(v).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const ADD = {OnlineSecurity: 'online security', OnlineBackup: 'online backup', DeviceProtection: 'device protection', TechSupport: 'tech support'};
+const YN = {SeniorCitizen: ['Senior citizen', 'Not a senior citizen'], Partner: ['Has a partner', 'No partner'], Dependents: ['Has dependents', 'No dependents'], PhoneService: ['Has phone service', 'No phone service'], PaperlessBilling: ['Paperless billing', 'Paper billing'], MultipleLines: ['Multiple phone lines', 'No multiple phone lines'], StreamingTV: ['Streaming TV add-on', 'No streaming TV add-on'], StreamingMovies: ['Streaming movies add-on', 'No streaming movies add-on']};
+for (const [k, w] of Object.entries(ADD)) YN[k] = ['Has ' + w, 'No ' + w];
+const NET = {'Fiber optic': 'Fiber optic internet', 'DSL': 'DSL internet', 'No': 'No internet service'};
+const CONTRACTS = ['Month-to-month', 'One year', 'Two year'];
+const EXAMPLES = [['5178-LMXOP', 'High risk'], ['2495-INZWQ', 'DSL, no phone'], ['6899-PPEEA', '3 years in'], ['6234-PFPXL', 'Near the cut-off'], ['8619-IJNDK', 'Low risk']];
+let M, C = [], byId = new Map(), cur = null, orig = null;
+
+function encode(c) {
+  const v = {SeniorCitizen: Number(c.SeniorCitizen), Male: c.gender === 'Male' ? 1 : 0, tenure: Number(c.tenure), MonthlyCharges: Number(c.MonthlyCharges), TotalCharges: Number(c.TotalCharges)};
+  for (const k of M.yes_no_cols) v[k] = c[k] === 'Yes' ? 1 : 0;
+  for (const k of M.multi_cols) for (const f of M.feature_names) if (f.startsWith(k + '_')) v[f] = c[k] === f.slice(k.length + 1) ? 1 : 0;
+  return M.feature_names.map((f, i) => { const n = M.num_cols.indexOf(f); return n >= 0 ? (v[f] - M.num_mean[n]) / M.num_scale[n] : v[f]; });
+}
+function score(c) {
+  const z = encode(c);
+  let s = M.intercept, push = {};
+  M.feature_names.forEach((f, i) => { s += z[i] * M.coef[i]; const g = M.groups[f]; push[g] = (push[g] || 0) + (z[i] - M.train_mean[i]) * M.coef[i]; });
+  delete push.Male;
+  return {risk: 1 / (1 + Math.exp(-s)), push};
+}
+function text(g, c) {
+  if (g === 'Tenure') { const m = Math.trunc(c.tenure); if (m === 0) return 'New customer (joined this month)'; return m <= 12 ? `Customer for only ${m} month${m === 1 ? '' : 's'}` : `Customer for ${m} months`; }
+  if (g === 'MonthlyCharges') return `Low monthly charge (${money(c.MonthlyCharges)}), often a sign of few paid services`;
+  if (g === 'Contract') return c.Contract + ' contract';
+  if (g === 'InternetService') return NET[c.InternetService];
+  if (g === 'PaymentMethod') return 'Pays by ' + c.PaymentMethod.toLowerCase();
+  const has = c[g] === 'Yes' || c[g] === 1;
+  return YN[g][has ? 0 : 1];
+}
+const skip = (g, c) => (g in ADD || g === 'StreamingTV' || g === 'StreamingMovies') && c.InternetService === 'No';
+function reasons(c, push, n = 3) {
+  const out = [];
+  for (const [g, p] of Object.entries(push).sort((a, b) => b[1] - a[1])) { if (p <= 0 || out.length === n) break; if (skip(g, c)) continue; out.push([text(g, c), p]); }
+  return out;
+}
+function lows(c, push, n = 3) {
+  const out = [];
+  for (const [g, p] of Object.entries(push).sort((a, b) => a[1] - b[1])) { if (p >= 0 || out.length === n) break; if (g === 'MonthlyCharges' || skip(g, c)) continue; out.push([text(g, c), p]); }
+  return out;
+}
+function template(c, rs) {
+  const net = c.InternetService !== 'No';
+  const missing = Object.entries(ADD).filter(([k]) => net && c[k] === 'No').map(([, w]) => w).join(', ') || 'none';
+  const r = rs.map(x => x[0]).join(' ').toLowerCase();
+  let name = c.Contract === 'Month-to-month' ? 'Contract upgrade'
+    : missing !== 'none' && (r.includes('tech support') || r.includes('online security')) ? 'Free add-on'
+    : c.PaymentMethod === 'Electronic check' ? 'Autopay credit'
+    : Number(c.tenure) <= 3 ? 'Welcome check-in' : 'Loyalty discount';
+  let detail = M.menu[name];
+  if (name === 'Free add-on') detail = (missing.includes('tech support') ? 'Tech Support' : 'Online Security') + ' free for 6 months';
+  const p = M.provider;
+  return `Offer: ${name}\nSubject: A thank-you offer from ${p}\nMessage: Thank you for being a ${p} customer. We would like to offer you ${detail}. Reply to this email or call us and we will set it up for you. There is nothing else you need to do.\nNote for retention team: Chosen by the template rules; main reason: ${rs.length ? rs[0][0] : 'none listed'}.`;
+}
+function offerFor(c, rs, edited) {
+  const saved = !edited && M.saved[c.customerID];
+  return saved ? [saved.offer, 'Written by Claude'] : [template(c, rs), 'Template rules'];
+}
+function parseOffer(t) {
+  const o = {};
+  for (const line of t.split('\n')) { const i = line.indexOf(':'); o[line.slice(0, i).trim()] = line.slice(i + 1).trim(); }
+  return o;
+}
+window.__churn = {score, reasons, lows, offerFor, encode, get M() { return M; }};
+
+function bars(el, list, max) {
+  el.innerHTML = list.length ? list.map(([t, p]) => `<div class="${p > 0 ? 'up' : 'dn'}"><span>${esc(t)}</span><u style="width:${Math.max(6, Math.abs(p) / max * 100).toFixed(1)}%"></u></div>`).join('')
+    : '<div><span class="sub">Nothing stands out</span></div>';
+}
+function edited() { return ['Contract', 'InternetService', 'PaymentMethod', 'tenure', 'MonthlyCharges'].some(k => String(cur[k]) !== String(orig[k])); }
+function render() {
+  const ed = edited();
+  const {risk, push} = score(cur);
+  const flag = risk >= M.cutoff, pct = Math.round(risk * 100);
+  const big = $('big'); big.textContent = pct; big.classList.toggle('hot', flag);
+  $('verdict').textContent = flag ? 'Flagged for a retention offer' : 'Not flagged: no offer needed';
+  $('meter').classList.toggle('hot', flag);
+  $('fill').style.width = (risk * 100).toFixed(1) + '%';
+  const was = $('was');
+  if (ed) { const r0 = score(orig).risk; was.hidden = false; was.style.left = (r0 * 100) + '%'; was.textContent = '▲ before: ' + Math.round(r0 * 100); } else was.hidden = true;
+  const up = reasons(cur, push), dn = lows(cur, push);
+  const max = Math.max(...up.concat(dn).map(x => Math.abs(x[1])), 0.01);
+  bars($('up'), up, max); bars($('dn'), dn, max);
+  const off = $('offer');
+  if (flag) {
+    const [t, src] = offerFor(cur, up, ed), o = parseOffer(t);
+    off.className = 'offer';
+    off.innerHTML = `<span class="tag">${esc(src)}</span><h3>${esc(o.Offer)}</h3><p><strong>${esc(o.Subject)}</strong></p><p>${esc(o.Message)}</p><p class="sub">${esc(o['Note for retention team'])}</p>`;
+  } else {
+    off.className = 'offer none';
+    off.innerHTML = `<h3>No offer needed</h3><p>The risk is below the cut-off of ${Math.round(M.cutoff * 100)}, so the provider saves the cost of an offer.</p>`;
+  }
+  $('truth').textContent = ed ? 'This is a what-if: the customer has been edited, so the real outcome does not apply.'
+    : `What really happened: this customer ${orig.churned ? 'left' : 'stayed'}. (Known only because these are past customers.)`;
+  drawDist();
+}
+function setControls() {
+  $('contract').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === cur.Contract)));
+  $('internet').value = cur.InternetService; $('pay').value = cur.PaymentMethod;
+  $('tenure').value = cur.tenure; $('o-tenure').textContent = cur.tenure + ' mo';
+  $('charge').value = cur.MonthlyCharges; $('o-charge').textContent = money(cur.MonthlyCharges);
+}
+function facts() {
+  const c = orig, net = c.InternetService !== 'No';
+  const adds = Object.entries(ADD).filter(([k]) => c[k] === 'Yes').map(([, w]) => w);
+  const rows = [['Customer', c.customerID], ['Plan', `${NET[c.InternetService]}${c.PhoneService === 'Yes' ? ', phone' + (c.MultipleLines === 'Yes' ? ' (multiple lines)' : '') : ''}`],
+    ['Add-ons', net ? (adds.join(', ') || 'none') : 'no internet'], ['Contract', c.Contract], ['With us', c.tenure + ' months'], ['Bill', money(c.MonthlyCharges) + ' a month'], ['Pays by', c.PaymentMethod], ['Household', [c.SeniorCitizen ? 'senior citizen' : '', c.Partner === 'Yes' ? 'partner' : '', c.Dependents === 'Yes' ? 'dependents' : ''].filter(Boolean).join(', ') || 'no partner or dependents']];
+  $('facts').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+}
+function open(id) {
+  const c = byId.get(String(id).trim().toUpperCase());
+  const msg = $('pick-msg');
+  if (!c) { msg.hidden = false; msg.textContent = String(id).trim() ? `No test customer "${String(id).trim()}". Still showing ${orig ? orig.customerID : 'the last customer'}.` : 'Type or pick a customer ID.'; return; }
+  msg.hidden = true;
+  orig = c; cur = {...c}; $('pick').value = c.customerID;
+  try { localStorage.setItem('churn-desk-last', c.customerID); } catch (e) {}
+  facts(); setControls(); render();
+}
+function change(k, v) {
+  cur[k] = v;
+  if (k === 'InternetService') for (const a of [...Object.keys(ADD), 'StreamingTV', 'StreamingMovies']) cur[a] = v === 'No' ? 'No internet service' : (orig.InternetService === 'No' ? 'No' : orig[a]);
+  if (k === 'tenure' || k === 'MonthlyCharges') cur.TotalCharges = (cur.tenure === orig.tenure && cur.MonthlyCharges === orig.MonthlyCharges) ? orig.TotalCharges : cur.tenure * cur.MonthlyCharges;
+  setControls(); render();
+}
+function drawDist() {
+  const s = $('dist'), W = s.clientWidth, H = s.clientHeight; if (!W || !C.length) return;
+  const m = {l: 40, r: 12, t: 44, b: 50}, bins = 20, w = (W - m.l - m.r) / bins;
+  const left = Array(bins).fill(0), stay = Array(bins).fill(0);
+  for (const c of C) { const b = Math.min(bins - 1, Math.floor(c._r * bins)); (c.churned ? left : stay)[b]++; }
+  const top = Math.max(...left.map((v, i) => v + stay[i])), y = v => m.t + (H - m.t - m.b) * (1 - v / top);
+  const X = p => m.l + p * (W - m.l - m.r);
+  let g = '';
+  for (let t = 0; t <= top; t += top > 200 ? 100 : 50) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${m.l - 6}" y="${y(t) + 4}" text-anchor="end">${t}</text>`;
+  for (let i = 0; i < bins; i++) {
+    g += `<rect x="${m.l + i * w + 1}" width="${w - 2}" y="${y(stay[i])}" height="${y(0) - y(stay[i])}" fill="var(--cool)" opacity=".55"/>`;
+    g += `<rect x="${m.l + i * w + 1}" width="${w - 2}" y="${y(stay[i] + left[i])}" height="${y(0) - y(left[i])}" fill="var(--hot)"/>`;
+  }
+  for (let p = 0; p <= 100; p += W < 520 ? 50 : 25) g += `<text x="${X(p / 100)}" y="${y(0) + 18}" text-anchor="middle">${p}</text>`;
+  const cx = X(M.cutoff);
+  g += `<line x1="${cx}" x2="${cx}" y1="${m.t - 6}" y2="${y(0)}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 4"/><text x="${cx + 6}" y="${m.t - 12}">cut-off ${Math.round(M.cutoff * 100)}</text>`;
+  if (cur) { const r = score(cur).risk, px = X(r); g += `<path d="M${px - 7} ${y(0) + 2}h14l-7 -11z" fill="var(--ink)"/><text x="${Math.min(Math.max(px, m.l + 60), W - 70)}" y="${y(0) + 40}" text-anchor="middle" font-weight="600">this customer: ${Math.round(r * 100)}</text>`; }
+  g += `<rect x="${m.l}" y="2" width="12" height="12" fill="var(--hot)"/><text x="${m.l + 16}" y="12">left</text><rect x="${m.l + 60}" y="2" width="12" height="12" fill="var(--cool)" opacity=".55"/><text x="${m.l + 76}" y="12">stayed</text>`;
+  s.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${g}</svg>`;
+}
+const ro = new ResizeObserver(drawDist); ro.observe($('dist'));
+
+function boot() {
+  $('contract').innerHTML = CONTRACTS.map(v => `<button type="button" data-v="${v}">${v}</button>`).join('');
+  $('contract').addEventListener('click', e => { const b = e.target.closest('button'); if (b) change('Contract', b.dataset.v); });
+  $('internet').addEventListener('change', e => change('InternetService', e.target.value));
+  $('pay').addEventListener('change', e => change('PaymentMethod', e.target.value));
+  $('tenure').addEventListener('input', e => change('tenure', Number(e.target.value)));
+  $('charge').addEventListener('input', e => change('MonthlyCharges', Math.round(Number(e.target.value) * 100) / 100));
+  $('reset').addEventListener('click', () => open(orig.customerID));
+  $('pick').addEventListener('change', e => open(e.target.value));
+  $('pick').addEventListener('keydown', e => { if (e.key === 'Enter') open(e.target.value); });
+  $('chips').innerHTML = EXAMPLES.map(([id, t]) => `<button type="button" data-id="${id}">${t}</button>`).join('');
+  $('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) open(b.dataset.id); });
+  $('cut').style.left = (M.cutoff * 100) + '%'; $('cut').firstElementChild.textContent = 'cut-off ' + Math.round(M.cutoff * 100);
+  for (const c of C) { c._r = score(c).risk; byId.set(c.customerID, c); }
+  $('ids').innerHTML = C.map(c => `<option value="${esc(c.customerID)}">`).join('');
+  const S = M.summary, flagged = C.filter(c => c._r >= M.cutoff), caught = flagged.filter(c => c.churned).length, churners = C.filter(c => c.churned).length;
+  $('figs').innerHTML = [[S.n_test.toLocaleString('en-US'), 'test customers the model never saw'], [S.auc.toFixed(3), 'ROC-AUC (0.5 is guessing)'],
+    [`${caught} of ${churners}`, `churners caught by flagging ${flagged.length}`], ['$' + Math.round(S.gain_model).toLocaleString('en-US'), 'estimated net gain on these customers']]
+    .map(([b, t]) => `<div><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join('');
+  $('dist-sub').textContent = `Risk scores of all ${C.length.toLocaleString('en-US')} test customers in steps of 5. Flagging everyone at or above the cut-off catches ${caught} of the ${churners} who really left (${Math.round(caught / churners * 100)}%).`;
+  const tops = [...flagged].sort((a, b) => b._r - a._r).slice(0, 12);
+  $('tops').tBodies[0].innerHTML = tops.map(c => { const rs = reasons(c, score(c).push); const o = parseOffer(offerFor(c, rs, false)[0]);
+    return `<tr data-id="${esc(c.customerID)}" tabindex="0"><td data-l="Customer">${esc(c.customerID)}</td><td class="n" data-l="Risk">${Math.round(c._r * 100)}</td><td class="n" data-l="Months">${c.tenure}</td><td data-l="Contract">${esc(c.Contract)}</td><td class="n" data-l="Monthly">${money(c.MonthlyCharges)}</td><td data-l="Top reason">${esc(rs.length ? rs[0][0] : '')}</td><td data-l="Offer">${esc(o.Offer)}</td></tr>`; }).join('');
+  const go = e => { const tr = e.target.closest('tr[data-id]'); if (tr) { open(tr.dataset.id); document.querySelector('.result').scrollIntoView({behavior: 'smooth', block: 'start'}); } };
+  $('tops').addEventListener('click', go); $('tops').addEventListener('keydown', e => { if (e.key === 'Enter') go(e); });
+  let last = null; try { last = localStorage.getItem('churn-desk-last'); } catch (e) {}
+  open(last && byId.has(last) ? last : EXAMPLES[0][0]);
+}
+
+(async () => {
+  try {
+    const [m, c] = await Promise.all([fetch('model.json').then(r => r.json()), fetch('customers.json').then(r => r.json())]);
+    M = m; C = c; boot();
+  } catch (e) { $('verdict').textContent = 'Could not load the customer data. Reload the page to try again.'; }
+})();
+}
+</script>
+</body>
+</html>
